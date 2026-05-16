@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宠物养成 - Pet Raising Game</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  display: flex; justify-content: center; align-items: center;
+  min-height: 100vh; font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  user-select: none; -webkit-user-select: none;
+}
+.game-container {
+  width: 460px; min-height: 680px;
+  background: linear-gradient(180deg, #fef9ef 0%, #fff5e6 100%);
+  border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  overflow: hidden; position: relative;
+}
+.top-bar {
+  background: linear-gradient(90deg, #ff9a56, #ff6b6b);
+  color: white; padding: 14px 20px; display: flex;
+  justify-content: space-between; align-items: center; font-weight: bold; font-size: 15px;
+}
+.top-bar .gold { display: flex; align-items: center; gap: 4px; color: #ffeaa7; }
+.top-bar .pet-info { display: flex; align-items: center; gap: 8px; }
+.page {
+  display: none; padding: 16px; flex-direction: column; align-items: center;
+  min-height: 560px;
+}
+.page.active { display: flex; }
+canvas#petCanvas { border-radius: 12px; background: linear-gradient(180deg, #e8f4fd 0%, #d4eaf7 50%, #c8e6c9 100%); }
+
+/* Stat bars */
+.stats-area { width: 100%; margin: 10px 0; }
+.stat-row { display: flex; align-items: center; margin: 5px 0; gap: 8px; }
+.stat-label { width: 40px; font-size: 13px; color: #555; text-align: right; font-weight: 600; }
+.stat-bar-bg { flex: 1; height: 16px; background: #eee; border-radius: 8px; overflow: hidden; }
+.stat-bar-fill { height: 100%; border-radius: 8px; transition: width 0.4s; }
+.stat-val { width: 32px; font-size: 12px; color: #777; text-align: center; font-weight: bold; }
+.bar-hunger { background: linear-gradient(90deg, #ff9a56, #ffd93d); }
+.bar-clean  { background: linear-gradient(90deg, #6dd5fa, #2980b9); }
+.bar-mood   { background: linear-gradient(90deg, #ff6b9d, #c44569); }
+.bar-health  { background: linear-gradient(90deg, #78e08f, #38ada9); }
+
+/* Status badge */
+.status-badge {
+  display: inline-block; padding: 4px 14px; border-radius: 20px;
+  font-size: 13px; font-weight: bold; letter-spacing: 1px;
+}
+.status-normal { background: #78e08f; color: #1e5c1e; }
+.status-sick   { background: #ff6b6b; color: #fff; animation: pulse 0.8s infinite; }
+.status-dead   { background: #636e72; color: #ccc; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* Action buttons */
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; margin: 10px 0; }
+.btn {
+  padding: 10px 16px; border: none; border-radius: 12px; font-size: 14px;
+  font-weight: 600; cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; gap: 4px; font-family: inherit;
+}
+.btn:active { transform: scale(0.95); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-feed   { background: #ffeaa7; color: #8b6914; }
+.btn-bath   { background: #a0d2f3; color: #1a5276; }
+.btn-play   { background: #f8c6cf; color: #8b2252; }
+.btn-clean  { background: #c5a880; color: #5d3a1a; }
+.btn-hospital { background: #ff6b6b; color: white; }
+.btn-chore  { background: #f9ca24; color: #5d3a1a; }
+
+/* Navigation */
+.nav { display: flex; width: 100%; border-top: 2px solid #eee; margin-top: 8px; }
+.nav-btn {
+  flex: 1; padding: 12px; text-align: center; font-weight: bold; font-size: 14px;
+  cursor: pointer; border: none; background: none; color: #888; font-family: inherit;
+  transition: all 0.2s;
+}
+.nav-btn.active { color: #ff6b6b; border-top: 3px solid #ff6b6b; margin-top: -2px; }
+.nav-btn:hover { color: #555; }
+
+/* Shop */
+.shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.shop-item {
+  background: white; border-radius: 14px; padding: 14px; text-align: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08); cursor: pointer; transition: all 0.15s;
+  border: 2px solid transparent;
+}
+.shop-item:hover { border-color: #ff9a56; transform: translateY(-2px); }
+.shop-item .item-icon { font-size: 36px; margin-bottom: 6px; }
+.shop-item .item-name { font-weight: bold; font-size: 14px; color: #333; }
+.shop-item .item-desc { font-size: 11px; color: #999; margin: 4px 0; }
+.shop-item .item-price { font-weight: bold; color: #e17055; font-size: 14px; }
+.shop-item.locked { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+
+/* Inventory */
+.inv-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+.inv-tab {
+  padding: 6px 16px; border-radius: 20px; border: 2px solid #ddd;
+  background: white; cursor: pointer; font-size: 13px; font-weight: 600; font-family: inherit;
+}
+.inv-tab.active { border-color: #ff6b6b; background: #fff0f0; color: #ff6b6b; }
+.inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.inv-item {
+  background: white; border-radius: 12px; padding: 12px; display: flex;
+  align-items: center; gap: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.inv-item .item-icon { font-size: 28px; }
+.inv-item .item-info { flex: 1; }
+.inv-item .item-name { font-weight: bold; font-size: 13px; }
+.inv-item .item-qty { font-size: 12px; color: #999; }
+.inv-item .item-actions { display: flex; gap: 4px; }
+.btn-sm {
+  padding: 4px 10px; border-radius: 8px; border: none;
+  font-size: 12px; font-weight: bold; cursor: pointer; font-family: inherit;
+}
+.btn-use { background: #78e08f; color: #1e5c1e; }
+.btn-wear { background: #a29bfe; color: white; }
+.btn-sell { background: #fab1a0; color: #8b0000; }
+
+/* Selection screen */
+.selection { text-align: center; }
+.selection h2 { color: #ff6b6b; margin-bottom: 6px; font-size: 22px; }
+.selection .subtitle { color: #999; font-size: 13px; margin-bottom: 14px; }
+.pet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.pet-card {
+  background: white; border-radius: 16px; padding: 14px; cursor: pointer;
+  border: 3px solid transparent; transition: all 0.2s; text-align: center;
+}
+.pet-card:hover { border-color: #ffd93d; transform: translateY(-3px); }
+.pet-card.selected { border-color: #ff6b6b; background: #fff5f5; }
+.pet-card canvas { border-radius: 8px; background: #f0f8ff; }
+.pet-card .pet-type-name { font-weight: bold; margin-top: 4px; font-size: 14px; }
+.gender-select { display: flex; gap: 10px; justify-content: center; margin: 10px 0; }
+.gender-btn {
+  padding: 8px 24px; border-radius: 20px; border: 2px solid #ddd;
+  background: white; cursor: pointer; font-size: 16px; font-weight: bold; font-family: inherit;
+}
+.gender-btn.male.selected { border-color: #2980b9; background: #eaf6ff; }
+.gender-btn.female.selected { border-color: #e84393; background: #fff0f6; }
+.name-input {
+  padding: 10px 16px; border-radius: 12px; border: 2px solid #ddd;
+  font-size: 16px; text-align: center; width: 200px; font-family: inherit;
+  outline: none; transition: border 0.2s;
+}
+.name-input:focus { border-color: #ff6b6b; }
+.btn-start {
+  margin-top: 14px; padding: 14px 50px; border-radius: 30px; border: none;
+  background: linear-gradient(90deg, #ff9a56, #ff6b6b); color: white;
+  font-size: 18px; font-weight: bold; cursor: pointer; font-family: inherit;
+  transition: all 0.2s;
+}
+.btn-start:hover { transform: scale(1.05); box-shadow: 0 4px 15px rgba(255,107,107,0.4); }
+.btn-start:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* Chore modal */
+.modal-overlay {
+  display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.6); z-index: 100;
+  justify-content: center; align-items: center;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: white; border-radius: 20px; padding: 30px; text-align: center;
+  max-width: 360px; box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+}
+.modal h3 { font-size: 20px; color: #333; margin-bottom: 10px; }
+.modal p { color: #888; font-size: 14px; margin-bottom: 20px; }
+.modal .btn { font-size: 16px; padding: 12px 30px; }
+
+/* Evolution modal */
+.evolve-overlay {
+  display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.75); z-index: 200;
+  justify-content: center; align-items: center;
+}
+.evolve-overlay.show { display: flex; }
+.evolve-box {
+  background: linear-gradient(135deg, #fff9c4, #ffe082, #ffab40); border-radius: 24px;
+  padding: 30px; text-align: center; animation: popIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+@keyframes popIn { 0% { transform: scale(0.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.evolve-box h2 { color: #e65100; font-size: 26px; }
+.evolve-box .sparkles { font-size: 40px; }
+
+/* Notification toast */
+.toast {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+  padding: 10px 24px; border-radius: 24px; color: white; font-weight: bold;
+  font-size: 14px; z-index: 300; animation: toastIn 0.3s ease, toastOut 0.3s 1.7s ease forwards;
+  pointer-events: none;
+}
+@keyframes toastIn { 0% { opacity: 0; top: -30px; } 100% { opacity: 1; top: 20px; } }
+@keyframes toastOut { 0% { opacity: 1; } 100% { opacity: 0; } }
+.toast-success { background: #78e08f; color: #1e5c1e; }
+.toast-warning { background: #f9ca24; color: #5d3a1a; }
+.toast-error { background: #ff6b6b; }
+
+.empty-state { text-align: center; color: #ccc; padding: 40px; font-size: 16px; }
+.empty-state .empty-icon { font-size: 48px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<div class="game-container" id="app">
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="pet-info">
+      <span id="topName">---</span>
+      <span id="topStage">Lv.1</span>
+    </div>
+    <div class="gold">🪙 <span id="topGold">0</span></div>
+  </div>
+
+  <!-- Selection Page -->
+  <div class="page active" id="pageSelect">
+    <div class="selection">
+      <h2>🐾 选择你的伙伴</h2>
+      <p class="subtitle">选一只宝可梦开始冒险吧！</p>
+      <div class="pet-grid" id="petGrid"></div>
+      <p style="color:#666;font-weight:bold;margin-bottom:6px;">性别</p>
+      <div class="gender-select">
+        <button class="gender-btn male" data-gender="male" onclick="selectGender('male', this)">♂ 男孩</button>
+        <button class="gender-btn female" data-gender="female" onclick="selectGender('female', this)">♀ 女孩</button>
+      </div>
+      <input class="name-input" id="nameInput" placeholder="给宠物起个名字" maxlength="8">
+      <br>
+      <button class="btn-start" id="btnStart" disabled onclick="startGame()">开始养育 🎉</button>
+    </div>
+  </div>
+
+  <!-- Main Game Page -->
+  <div class="page" id="pageMain">
+    <canvas id="petCanvas" width="360" height="280"></canvas>
+    <div id="statusArea"></div>
+    <div class="stats-area" id="statsArea"></div>
+    <div class="actions" id="actionsArea"></div>
+    <div class="nav">
+      <button class="nav-btn active" data-page="main" onclick="switchPage('main')">🏠 主页</button>
+      <button class="nav-btn" data-page="shop" onclick="switchPage('shop')">🛒 商店</button>
+      <button class="nav-btn" data-page="inventory" onclick="switchPage('inventory')">🎒 背包</button>
+    </div>
+  </div>
+
+  <!-- Shop Page -->
+  <div class="page" id="pageShop">
+    <h3 style="color:#ff6b6b;margin-bottom:12px;">🛒 商店</h3>
+    <div class="shop-grid" id="shopGrid"></div>
+    <div class="nav">
+      <button class="nav-btn" data-page="main" onclick="switchPage('main')">🏠 主页</button>
+      <button class="nav-btn active" data-page="shop" onclick="switchPage('shop')">🛒 商店</button>
+      <button class="nav-btn" data-page="inventory" onclick="switchPage('inventory')">🎒 背包</button>
+    </div>
+  </div>
+
+  <!-- Inventory Page -->
+  <div class="page" id="pageInventory">
+    <h3 style="color:#ff6b6b;margin-bottom:10px;">🎒 背包</h3>
+    <div class="inv-tabs" id="invTabs"></div>
+    <div class="inv-grid" id="invGrid"></div>
+    <div class="nav">
+      <button class="nav-btn" data-page="main" onclick="switchPage('main')">🏠 主页</button>
+      <button class="nav-btn" data-page="shop" onclick="switchPage('shop')">🛒 商店</button>
+      <button class="nav-btn active" data-page="inventory" onclick="switchPage('inventory')">🎒 背包</button>
+    </div>
+  </div>
+</div>
+
+<!-- Chore Modal -->
+<div class="modal-overlay" id="choreModal">
+  <div class="modal">
+    <h3>🏠 今日家务</h3>
+    <p>你今天完成了家务劳动吗？<br>完成可获得 <b>5 金币</b> 奖励！</p>
+    <button class="btn btn-chore" onclick="completeChore()">✅ 已完成，领取奖励</button>
+    <p style="margin-top:10px;font-size:12px;color:#ccc;cursor:pointer;" onclick="skipChore()">今天没做，跳过</p>
+  </div>
+</div>
+
+<!-- Evolution Modal -->
+<div class="evolve-overlay" id="evolveOverlay">
+  <div class="evolve-box">
+    <div class="sparkles">✨✨✨</div>
+    <h2 id="evolveTitle">宠物进化了！</h2>
+    <canvas id="evolveCanvas" width="260" height="200"></canvas>
+    <p id="evolveMsg" style="color:#bf360c;font-weight:bold;"></p>
+    <button class="btn btn-start" style="margin-top:12px;" onclick="closeEvolve()">太棒了！</button>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toastContainer"></div>
+
+<script>
+// ============================================
+// CONSTANTS
+// ============================================
+const PET_TYPES = ['pikachu', 'charmander', 'bulbasaur', 'squirtle'];
+const PET_NAMES = { pikachu: '皮卡丘', charmander: '喷火龙', bulbasaur: '妙蛙种子', squirtle: '杰尼龟' };
+const STAGE_NAMES = ['幼年', '成长', '成熟', '完全体'];
+const MAX_STAT = 50;
+const DAILY_DECAY = 5;
+const BAD_MOOD_THRESHOLD = 15;
+const BAD_DAYS_TO_SICK = 3;
+const PERFECT_DAYS_TO_EVOLVE = 5;
+const CHORE_GOLD = 5;
+const HOSPITAL_COST = 20;
+const STARTING_GOLD = 50;
+const FEED_RESTORE = 2;
+const BATH_RESTORE = 10;
+const PLAY_RESTORE = 10;
+const POOP_RESTORE_CLEAN = 5;
+const POOP_RESTORE_MOOD = 5;
+const MAX_FEED_PER_DAY = 3;
+
+// Shop items
+const SHOP_ITEMS = [
+  { id: 'food_basic', name: '普通粮', icon: '🦴', desc: '饱腹 +2', price: 3, cat: 'food', effect: { hunger: 2 } },
+  { id: 'food_premium', name: '高级粮', icon: '🥩', desc: '饱腹 +5, 心情 +3', price: 8, cat: 'food', effect: { hunger: 5, mood: 3 } },
+  { id: 'toy_ball', name: '玩具球', icon: '⚽', desc: '心情 +5（一次性）', price: 10, cat: 'toy', effect: { mood: 5 }, consumable: true },
+  { id: 'toy_doll', name: '布娃娃', icon: '🧸', desc: '心情 +8（一次性）', price: 15, cat: 'toy', effect: { mood: 8 }, consumable: true },
+  { id: 'hat_cap', name: '棒球帽', icon: '🧢', desc: '装饰品', price: 15, cat: 'hat', slot: 'hat' },
+  { id: 'hat_ribbon', name: '蝴蝶结', icon: '🎀', desc: '装饰品', price: 15, cat: 'hat', slot: 'hat' },
+  { id: 'hat_crown', name: '小皇冠', icon: '👑', desc: '装饰品', price: 25, cat: 'hat', slot: 'hat' },
+  { id: 'outfit_scarf', name: '围巾', icon: '🧣', desc: '装饰品', price: 20, cat: 'outfit', slot: 'outfit' },
+  { id: 'outfit_cape', name: '小披风', icon: '🦸', desc: '装饰品', price: 30, cat: 'outfit', slot: 'outfit' },
+  { id: 'outfit_sweater', name: '小毛衣', icon: '👕', desc: '装饰品', price: 20, cat: 'outfit', slot: 'outfit' },
+];
+
+// ============================================
+// GAME STATE
+// ============================================
+function createDefaultState() {
+  return {
+    pet: null,
+    inventory: { gold: STARTING_GOLD, food: {}, toys: [], clothes: [] },
+    dailyState: null,
+    gameStarted: false
+  };
+}
+
+let G = createDefaultState();
+
+function saveGame() {
+  localStorage.setItem('petGame', JSON.stringify(G));
+}
+
+function loadGame() {
+  const raw = localStorage.getItem('petGame');
+  if (raw) {
+    try {
+      const data = JSON.parse(raw);
+      G = { ...createDefaultState(), ...data };
+      return true;
+    } catch(e) { return false; }
+  }
+  return false;
+}
+
+function resetGame() {
+  localStorage.removeItem('petGame');
+  G = createDefaultState();
+}
+
+// ============================================
+// TIME & DAILY SETTLEMENT
+// ============================================
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function dailySettlement() {
+  if (!G.pet || G.pet.status === 'dead') return;
+  const today = todayStr();
+  if (!G.dailyState) G.dailyState = { date: today, choresDone: false, feedCount: 0, bathDone: false, playDone: false, poopCleaned: false, dailyStatDecayApplied: false };
+
+  if (G.dailyState.date === today) return; // Already today
+
+  // New day! Apply yesterday's decay
+  const yesterday = G.dailyState.date;
+  const badYesterday = G.pet.mood < BAD_MOOD_THRESHOLD;
+  const perfectYesterday = G.pet.hunger >= MAX_STAT && G.pet.clean >= MAX_STAT &&
+                           G.pet.mood >= MAX_STAT && G.pet.health >= MAX_STAT;
+
+  // Decay all stats
+  if (!G.dailyState.dailyStatDecayApplied) {
+    G.pet.hunger = Math.max(0, G.pet.hunger - DAILY_DECAY);
+    G.pet.clean = Math.max(0, G.pet.clean - DAILY_DECAY);
+    G.pet.mood = Math.max(0, G.pet.mood - DAILY_DECAY);
+    // Health decay only if sick
+    if (G.pet.status === 'sick') {
+      G.pet.health = Math.max(0, G.pet.health - 10);
+      if (G.pet.health <= 0) G.pet.status = 'dead';
+    }
+    G.dailyState.dailyStatDecayApplied = true;
+  }
+
+  // Track consecutive bad mood days
+  if (badYesterday && G.pet.status !== 'sick' && G.pet.status !== 'dead') {
+    G.pet.consecutiveBadDays++;
+    if (G.pet.consecutiveBadDays >= BAD_DAYS_TO_SICK) {
+      G.pet.status = 'sick';
+      G.pet.consecutiveBadDays = 0;
+      showToast('😷 宠物生病了！需要去医院！', 'warning');
+    }
+  } else if (!badYesterday || G.pet.status === 'sick') {
+    G.pet.consecutiveBadDays = 0;
+  }
+
+  // Track consecutive perfect days for evolution
+  if (perfectYesterday && G.pet.stage < 3 && G.pet.status === 'normal') {
+    G.pet.consecutivePerfectDays++;
+    if (G.pet.consecutivePerfectDays >= PERFECT_DAYS_TO_EVOLVE) {
+      evolvePet();
+    }
+  } else if (!perfectYesterday) {
+    G.pet.consecutivePerfectDays = 0;
+  }
+
+  // Age the pet
+  G.pet.age++;
+
+  // Reset daily state
+  G.dailyState = { date: today, choresDone: false, feedCount: 0, bathDone: false, playDone: false, poopCleaned: false, dailyStatDecayApplied: false };
+
+  saveGame();
+}
+
+// ============================================
+// PET EVOLUTION
+// ============================================
+function evolvePet() {
+  if (G.pet.stage >= 3) return;
+  G.pet.stage++;
+  G.pet.consecutivePerfectDays = 0;
+  G.pet.evolving = true;
+  saveGame();
+  showEvolveScreen();
+}
+
+function showEvolveScreen() {
+  const overlay = document.getElementById('evolveOverlay');
+  overlay.classList.add('show');
+  document.getElementById('evolveTitle').textContent =
+    `${G.pet.name} 进化成了 ${STAGE_NAMES[G.pet.stage]}的${PET_NAMES[G.pet.type]}！`;
+  document.getElementById('evolveMsg').textContent = `阶段: ${STAGE_NAMES[G.pet.stage]}`;
+  drawPetToCanvas('evolveCanvas', G.pet, 130, 100);
+  playEvolveSound();
+}
+
+function closeEvolve() {
+  document.getElementById('evolveOverlay').classList.remove('show');
+  G.pet.evolving = false;
+  saveGame();
+  renderAll();
+}
+
+function playEvolveSound() {
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.12, 0.24, 0.36].forEach((delay, i) => {
+      const osc = ac.createOscillator(), gain = ac.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 400 + i * 150;
+      gain.gain.setValueAtTime(0.08, ac.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + delay + 0.3);
+      osc.connect(gain); gain.connect(ac.destination);
+      osc.start(ac.currentTime + delay);
+      osc.stop(ac.currentTime + delay + 0.3);
+    });
+  } catch(e) {}
+}
+
+// ============================================
+// CHORE MODAL
+// ============================================
+function showChoreModal() {
+  if (!G.pet || G.pet.status === 'dead') return;
+  if (G.dailyState && G.dailyState.choresDone) return;
+  document.getElementById('choreModal').classList.add('show');
+}
+
+function completeChore() {
+  G.dailyState.choresDone = true;
+  G.inventory.gold += CHORE_GOLD;
+  showToast(`✅ 家务完成！获得 ${CHORE_GOLD} 金币`, 'success');
+  document.getElementById('choreModal').classList.remove('show');
+  saveGame();
+  renderAll();
+}
+
+function skipChore() {
+  G.dailyState.choresDone = true; // Mark done to not nag again today
+  document.getElementById('choreModal').classList.remove('show');
+  saveGame();
+  renderAll();
+}
+
+// ============================================
+// ACTIONS
+// ============================================
+function doFeed() {
+  if (!canAct()) return;
+  if (G.dailyState.feedCount >= MAX_FEED_PER_DAY) {
+    showToast('今天已经喂过 3 次了', 'warning'); return;
+  }
+  G.pet.hunger = Math.min(MAX_STAT, G.pet.hunger + FEED_RESTORE);
+  G.dailyState.feedCount++;
+  saveGame();
+  renderAll();
+  showToast(`🍖 ${G.pet.name}吃饱了！饱腹 +${FEED_RESTORE}`, 'success');
+}
+
+function doBath() {
+  if (!canAct()) return;
+  if (G.dailyState.bathDone) { showToast('今天已经洗过了', 'warning'); return; }
+  G.pet.clean = Math.min(MAX_STAT, G.pet.clean + BATH_RESTORE);
+  G.dailyState.bathDone = true;
+  saveGame();
+  renderAll();
+  showToast(`🛁 ${G.pet.name}变干净了！清洁 +${BATH_RESTORE}`, 'success');
+}
+
+function doPlay() {
+  if (!canAct()) return;
+  if (G.dailyState.playDone) { showToast('今天已经陪玩过了', 'warning'); return; }
+  G.pet.mood = Math.min(MAX_STAT, G.pet.mood + PLAY_RESTORE);
+  G.dailyState.playDone = true;
+  saveGame();
+  renderAll();
+  showToast(`🎾 ${G.pet.name}很开心！心情 +${PLAY_RESTORE}`, 'success');
+}
+
+function doCleanPoop() {
+  if (!canAct()) return;
+  if (G.dailyState.poopCleaned) { showToast('今天已经铲过了', 'warning'); return; }
+  G.pet.clean = Math.min(MAX_STAT, G.pet.clean + POOP_RESTORE_CLEAN);
+  G.pet.mood = Math.min(MAX_STAT, G.pet.mood + POOP_RESTORE_MOOD);
+  G.dailyState.poopCleaned = true;
+  saveGame();
+  renderAll();
+  showToast(`🧹 铲屎完毕！清洁 +${POOP_RESTORE_CLEAN} 心情 +${POOP_RESTORE_MOOD}`, 'success');
+}
+
+function doHospital() {
+  if (!G.pet || G.pet.status === 'dead') return;
+  if (G.pet.status !== 'sick') { showToast('宠物现在很健康，不需要看病', 'warning'); return; }
+  if (G.inventory.gold < HOSPITAL_COST) { showToast('金币不足！看病需要 20 金币', 'error'); return; }
+  G.inventory.gold -= HOSPITAL_COST;
+  G.pet.status = 'normal';
+  G.pet.health = MAX_STAT;
+  G.pet.consecutiveBadDays = 0;
+  saveGame();
+  renderAll();
+  showToast(`🏥 ${G.pet.name}康复了！健康回满`, 'success');
+}
+
+function canAct() {
+  if (!G.pet) return false;
+  if (G.pet.status === 'dead') { showToast('宠物已经离开了...请重新开始', 'error'); return false; }
+  return true;
+}
+
+// ============================================
+// SHOP
+// ============================================
+function buyItem(itemId) {
+  const item = SHOP_ITEMS.find(i => i.id === itemId);
+  if (!item) return;
+  if (G.inventory.gold < item.price) { showToast('金币不足！', 'error'); return; }
+
+  G.inventory.gold -= item.price;
+
+  if (item.cat === 'food') {
+    G.inventory.food[item.id] = (G.inventory.food[item.id] || 0) + 1;
+  } else if (item.cat === 'toy') {
+    G.inventory.toys.push({ id: item.id, used: false });
+  } else {
+    G.inventory.clothes.push(item.id);
+  }
+  saveGame();
+  renderAll();
+  showToast(`购买成功：${item.name}`, 'success');
+}
+
+// ============================================
+// INVENTORY
+// ============================================
+function useFood(itemId) {
+  const item = SHOP_ITEMS.find(i => i.id === itemId);
+  if (!item || !canAct()) return;
+  if (!G.inventory.food[itemId] || G.inventory.food[itemId] <= 0) return;
+
+  G.inventory.food[itemId]--;
+  if (G.inventory.food[itemId] <= 0) delete G.inventory.food[itemId];
+
+  if (item.effect.hunger) G.pet.hunger = Math.min(MAX_STAT, G.pet.hunger + item.effect.hunger);
+  if (item.effect.mood) G.pet.mood = Math.min(MAX_STAT, G.pet.mood + item.effect.mood);
+
+  saveGame();
+  renderAll();
+  showToast(`${item.name} 已使用`, 'success');
+}
+
+function useToy(index) {
+  if (!canAct()) return;
+  const toy = G.inventory.toys[index];
+  if (!toy || toy.used) return;
+  const item = SHOP_ITEMS.find(i => i.id === toy.id);
+  if (!item) return;
+  if (item.effect.mood) G.pet.mood = Math.min(MAX_STAT, G.pet.mood + item.effect.mood);
+  G.inventory.toys.splice(index, 1); // Consumable
+  saveGame();
+  renderAll();
+  showToast(`${item.name} 已使用！心情 +${item.effect.mood || 0}`, 'success');
+}
+
+function wearItem(itemId) {
+  const item = SHOP_ITEMS.find(i => i.id === itemId);
+  if (!item || !item.slot) return;
+  if (!G.pet.equipment) G.pet.equipment = { hat: null, outfit: null };
+
+  if (G.pet.equipment[item.slot] === itemId) {
+    G.pet.equipment[item.slot] = null; // Unequip
+    showToast('已脱下', 'success');
+  } else {
+    G.pet.equipment[item.slot] = itemId;
+    showToast(`已穿戴：${item.name}`, 'success');
+  }
+  saveGame();
+  renderAll();
+}
+
+// ============================================
+// CANVAS PET DRAWING
+// ============================================
+function drawPetToCanvas(canvasId, pet, cx, cy) {
+  const c = document.getElementById(canvasId);
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const stageScale = 0.5 + pet.stage * 0.2; // 0.5, 0.7, 0.9, 1.1
+  const baseSize = 48 * stageScale;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  drawPetBody(ctx, pet, baseSize);
+  if (pet.equipment) {
+    if (pet.equipment.outfit) drawOutfit(ctx, pet.equipment.outfit, baseSize);
+    if (pet.equipment.hat) drawHat(ctx, pet.equipment.hat, baseSize);
+  }
+  // Gender mark
+  drawGenderMark(ctx, pet.gender, baseSize);
+  ctx.restore();
+}
+
+function drawPetBody(ctx, pet, size) {
+  const s = size / 48; // scale factor
+  ctx.fillStyle = getPetMainColor(pet.type);
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 2 * s;
+
+  if (pet.type === 'pikachu') {
+    drawPikachu(ctx, s, size);
+  } else if (pet.type === 'charmander') {
+    drawCharmander(ctx, s, size);
+  } else if (pet.type === 'bulbasaur') {
+    drawBulbasaur(ctx, s, size);
+  } else if (pet.type === 'squirtle') {
+    drawSquirtle(ctx, s, size);
+  }
+
+  // Eyes (common)
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.arc(-8*s, -4*s, 8*s, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(8*s, -4*s, 8*s, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.arc(-6*s, -4*s, 4*s, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(10*s, -4*s, 4*s, 0, Math.PI*2); ctx.fill();
+  // Eye shine
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.arc(-4*s, -6*s, 1.5*s, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(12*s, -6*s, 1.5*s, 0, Math.PI*2); ctx.fill();
+  // Mouth
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1.5 * s;
+  ctx.beginPath();
+  if (pet.status === 'sick') {
+    ctx.arc(0, 8*s, 4*s, 0, Math.PI, false);
+  } else if (pet.mood < 15) {
+    ctx.arc(0, 14*s, 4*s, Math.PI, 0, false);
+  } else {
+    ctx.arc(0, 4*s, 5*s, 0, Math.PI, false);
+  }
+  ctx.stroke();
+}
+
+function getPetMainColor(type) {
+  return { pikachu: '#f9d423', charmander: '#f39c12', bulbasaur: '#78c850', squirtle: '#5dade2' }[type];
+}
+
+function getPetSecondaryColor(type) {
+  return { pikachu: '#f0a500', charmander: '#e67e22', bulbasaur: '#4d8c3e', squirtle: '#2e7d75' }[type];
+}
+
+function drawPikachu(ctx, s, size) {
+  const c1 = '#f9d423', c2 = '#f0a500';
+  // Body
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.ellipse(0, 8*s, 22*s, 18*s, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 2*s; ctx.stroke();
+  // Ears
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.moveTo(-10*s, -14*s); ctx.lineTo(-16*s, -36*s); ctx.lineTo(-2*s, -10*s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(10*s, -14*s); ctx.lineTo(16*s, -36*s); ctx.lineTo(2*s, -10*s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Ear tips
+  ctx.fillStyle = '#333';
+  ctx.beginPath(); ctx.moveTo(-14*s, -30*s); ctx.lineTo(-16*s, -36*s); ctx.lineTo(-12*s, -28*s); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(14*s, -30*s); ctx.lineTo(16*s, -36*s); ctx.lineTo(12*s, -28*s); ctx.closePath(); ctx.fill();
+  // Cheeks
+  ctx.fillStyle = 'rgba(255,80,80,0.8)';
+  ctx.beginPath(); ctx.arc(-14*s, 2*s, 6*s, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(14*s, 2*s, 6*s, 0, Math.PI*2); ctx.fill();
+  // Lightning tail
+  ctx.fillStyle = c2;
+  ctx.beginPath(); ctx.moveTo(0, 24*s); ctx.lineTo(8*s, 10*s); ctx.lineTo(2*s, 14*s); ctx.lineTo(10*s, 0); ctx.lineTo(-4*s, 8*s); ctx.lineTo(0, 8*s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Feet
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.ellipse(-10*s, 26*s, 8*s, 4*s, 0.2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(10*s, 26*s, 8*s, 4*s, -0.2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+}
+
+function drawCharmander(ctx, s, size) {
+  const c1 = '#f39c12', c2 = '#e67e22';
+  // Body
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.ellipse(0, 6*s, 20*s, 22*s, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 2*s; ctx.stroke();
+  // Head
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.arc(0, -18*s, 14*s, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  // Belly
+  ctx.fillStyle = '#fdebd0';
+  ctx.beginPath(); ctx.ellipse(0, 8*s, 12*s, 16*s, 0, 0, Math.PI*2); ctx.fill();
+  // Wings (grow with stage - using size as a guide)
+  ctx.fillStyle = c2;
+  const wingScale = size / 48;
+  ctx.beginPath(); ctx.moveTo(-18*s, -8*s); ctx.quadraticCurveTo(-34*s * wingScale, -20*s, -22*s, 6*s); ctx.quadraticCurveTo(-16*s, -2*s, -14*s, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(18*s, -8*s); ctx.quadraticCurveTo(34*s * wingScale, -20*s, 22*s, 6*s); ctx.quadraticCurveTo(16*s, -2*s, 14*s, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Flame tail
+  ctx.fillStyle = '#e74c3c';
+  ctx.beginPath(); ctx.moveTo(-4*s, 26*s); ctx.quadraticCurveTo(10*s, 32*s * wingScale, 0, 44*s * wingScale); ctx.quadraticCurveTo(-6*s, 34*s, 4*s, 26*s); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f39c12';
+  ctx.beginPath(); ctx.moveTo(-2*s, 26*s); ctx.quadraticCurveTo(6*s, 30*s * wingScale, 0, 38*s * wingScale); ctx.quadraticCurveTo(-4*s, 30*s, 2*s, 26*s); ctx.closePath(); ctx.fill();
+  // Feet
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.ellipse(-9*s, 26*s, 7*s, 4*s, 0.3, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(9*s, 26*s, 7*s, 4*s, -0.3, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+}
+
+function drawBulbasaur(ctx, s, size) {
+  const c1 = '#78c850', c2 = '#4d8c3e';
+  // Body
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.ellipse(0, 6*s, 22*s, 18*s, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 2*s; ctx.stroke();
+  // Dark patches
+  ctx.fillStyle = c2;
+  ctx.beginPath(); ctx.arc(-8*s, 10*s, 5*s, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(6*s, 14*s, 4*s, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(-4*s, -2*s, 3*s, 0, Math.PI*2); ctx.fill();
+  // Bulb (grows with stage)
+  const bulbSize = 16 + size * 0.25;
+  ctx.fillStyle = '#27ae60';
+  ctx.beginPath(); ctx.arc(0, -22*s, bulbSize * 0.7 * s, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2ecc71';
+  ctx.beginPath(); ctx.arc(0, -22*s, bulbSize * 0.35 * s, 0, Math.PI*2); ctx.fill();
+  // Bud lines
+  ctx.strokeStyle = '#1a7a3a'; ctx.lineWidth = 1*s;
+  for (let a = 0; a < 3; a++) {
+    const ang = (a / 3) * Math.PI * 2 + 0.3;
+    ctx.beginPath(); ctx.moveTo(0, -22*s); ctx.lineTo(Math.cos(ang) * bulbSize*0.7*s, -22*s + Math.sin(ang) * bulbSize*0.7*s); ctx.stroke();
+  }
+  // Feet
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.ellipse(-10*s, 22*s, 8*s, 5*s, 0.2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(10*s, 22*s, 8*s, 5*s, -0.2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+}
+
+function drawSquirtle(ctx, s, size) {
+  const c1 = '#5dade2', c2 = '#2e7d75';
+  // Shell
+  ctx.fillStyle = c2;
+  ctx.beginPath(); ctx.ellipse(0, 4*s, 20*s, 18*s, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#1a4a3a'; ctx.lineWidth = 2*s; ctx.stroke();
+  // Shell pattern
+  ctx.strokeStyle = '#1a4a3a'; ctx.lineWidth = 1.5*s;
+  ctx.beginPath(); ctx.moveTo(0, -12*s); ctx.lineTo(0, 20*s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14*s, 4*s); ctx.lineTo(14*s, 4*s); ctx.stroke();
+  // Body (over shell)
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.ellipse(0, 4*s, 16*s, 14*s, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 2*s; ctx.stroke();
+  // Belly
+  ctx.fillStyle = '#fdebd0';
+  ctx.beginPath(); ctx.ellipse(0, 6*s, 10*s, 10*s, 0, 0, Math.PI*2); ctx.fill();
+  // Head
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.arc(0, -16*s, 13*s, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  // Tail
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.moveTo(14*s, 14*s); ctx.quadraticCurveTo(28*s, 4*s, 22*s, -6*s); ctx.quadraticCurveTo(18*s, 4*s, 14*s, 12*s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Feet
+  ctx.fillStyle = c1;
+  ctx.beginPath(); ctx.ellipse(-10*s, 20*s, 7*s, 5*s, 0.2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(10*s, 20*s, 7*s, 5*s, -0.2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+}
+
+function drawGenderMark(ctx, gender, size) {
+  if (gender === 'male') {
+    ctx.fillStyle = '#2980b9';
+    ctx.beginPath(); ctx.arc(18 * (size/48), -30 * (size/48), 5 * (size/48), 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'white';
+    ctx.font = `${7 * (size/48)}px Arial`; ctx.fillText('♂', 15.5 * (size/48), -27.5 * (size/48));
+  } else {
+    ctx.fillStyle = '#e84393';
+    ctx.beginPath(); ctx.arc(18 * (size/48), -30 * (size/48), 5 * (size/48), 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'white';
+    ctx.font = `${7 * (size/48)}px Arial`; ctx.fillText('♀', 15.5 * (size/48), -27.5 * (size/48));
+  }
+}
+
+function drawHat(ctx, itemId, size) {
+  const s = size / 48;
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5 * s;
+  if (itemId === 'hat_cap') {
+    ctx.fillStyle = '#e74c3c';
+    ctx.beginPath(); ctx.ellipse(0, -32*s, 16*s, 6*s, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e74c3c';
+    ctx.beginPath(); ctx.arc(0, -36*s, 14*s, Math.PI, 0); ctx.fill(); ctx.stroke();
+  } else if (itemId === 'hat_ribbon') {
+    ctx.fillStyle = '#e84393';
+    ctx.beginPath(); ctx.moveTo(-10*s, -30*s); ctx.lineTo(0, -38*s); ctx.lineTo(10*s, -30*s); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -38*s); ctx.lineTo(-8*s, -44*s); ctx.moveTo(0, -38*s); ctx.lineTo(8*s, -44*s); ctx.stroke();
+  } else if (itemId === 'hat_crown') {
+    ctx.fillStyle = '#f1c40f';
+    ctx.beginPath(); ctx.moveTo(-14*s, -28*s); ctx.lineTo(-10*s, -40*s); ctx.lineTo(-4*s, -32*s); ctx.lineTo(0, -46*s); ctx.lineTo(4*s, -32*s); ctx.lineTo(10*s, -40*s); ctx.lineTo(14*s, -28*s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+}
+
+function drawOutfit(ctx, itemId, size) {
+  const s = size / 48;
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5 * s;
+  if (itemId === 'outfit_scarf') {
+    ctx.fillStyle = '#e74c3c';
+    ctx.beginPath(); ctx.ellipse(0, -10*s, 18*s, 5*s, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(14*s, -8*s); ctx.lineTo(22*s, 6*s); ctx.lineWidth = 3*s; ctx.stroke();
+  } else if (itemId === 'outfit_cape') {
+    ctx.fillStyle = '#9b59b6';
+    ctx.beginPath(); ctx.moveTo(-10*s, -10*s); ctx.quadraticCurveTo(-14*s, 18*s, 0, 28*s); ctx.quadraticCurveTo(14*s, 18*s, 10*s, -10*s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (itemId === 'outfit_sweater') {
+    ctx.fillStyle = '#3498db';
+    ctx.beginPath(); ctx.ellipse(0, 4*s, 18*s, 16*s, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  }
+}
+
+// ============================================
+// UI RENDERING
+// ============================================
+let currentPage = 'main';
+let invCat = 'food';
+
+function switchPage(page) {
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page' + page.charAt(0).toUpperCase() + page.slice(1)).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const navBtn = document.querySelector(`.nav-btn[data-page="${page}"]`);
+  if (navBtn) navBtn.classList.add('active');
+
+  if (page === 'main') renderMainPage();
+  if (page === 'shop') renderShopPage();
+  if (page === 'inventory') renderInventoryPage();
+}
+
+function renderAll() {
+  document.getElementById('topName').textContent = G.pet ? G.pet.name : '---';
+  document.getElementById('topStage').textContent = G.pet ? `${STAGE_NAMES[G.pet.stage]} ${G.pet.age}天` : 'Lv.1';
+  document.getElementById('topGold').textContent = G.pet ? G.inventory.gold : '0';
+
+  if (currentPage === 'main') renderMainPage();
+  else if (currentPage === 'shop') renderShopPage();
+  else if (currentPage === 'inventory') renderInventoryPage();
+}
+
+function renderMainPage() {
+  if (!G.pet) return;
+  const pet = G.pet;
+  drawPetToCanvas('petCanvas', pet, 180, 140);
+
+  // Status badge
+  let badgeClass = 'status-normal', badgeText = '健康';
+  if (pet.status === 'sick') { badgeClass = 'status-sick'; badgeText = '😷 生病中'; }
+  else if (pet.status === 'dead') { badgeClass = 'status-dead'; badgeText = '💀 已离开'; }
+  document.getElementById('statusArea').innerHTML = `
+    <span class="status-badge ${badgeClass}">${badgeText}</span>
+    <span style="margin-left:10px;font-size:12px;color:#999;">
+      完美天数: ${pet.consecutivePerfectDays}/${PERFECT_DAYS_TO_EVOLVE}
+    </span>
+  `;
+
+  // Stats
+  const stats = [
+    { label: '饱腹', val: pet.hunger, cls: 'bar-hunger', emoji: '🍖' },
+    { label: '清洁', val: pet.clean, cls: 'bar-clean', emoji: '🛁' },
+    { label: '心情', val: pet.mood, cls: 'bar-mood', emoji: '💖' },
+    { label: '健康', val: pet.health, cls: 'bar-health', emoji: '💚' },
+  ];
+  document.getElementById('statsArea').innerHTML = stats.map(s => `
+    <div class="stat-row">
+      <span class="stat-label">${s.emoji} ${s.label}</span>
+      <div class="stat-bar-bg"><div class="stat-bar-fill ${s.cls}" style="width:${s.val/MAX_STAT*100}%"></div></div>
+      <span class="stat-val" style="color:${s.val<15?'#e74c3c':'#555'}">${s.val}/${MAX_STAT}</span>
+    </div>
+  `).join('');
+
+  // Actions
+  const dead = pet.status === 'dead';
+  const feedDisabled = dead || G.dailyState.feedCount >= MAX_FEED_PER_DAY;
+  const bathDisabled = dead || G.dailyState.bathDone;
+  const playDisabled = dead || G.dailyState.playDone;
+  const cleanDisabled = dead || G.dailyState.poopCleaned;
+  const hospitalDisabled = dead || pet.status !== 'sick';
+
+  document.getElementById('actionsArea').innerHTML = `
+    ${dead ? `
+      <div style="text-align:center;width:100%;margin:10px 0;">
+        <p style="color:#636e72;font-size:15px;font-weight:bold;margin-bottom:10px;">💔 ${pet.name} 已经离开了这个世界...</p>
+        <button class="btn btn-hospital" onclick="restartGame()" style="padding:12px 30px;font-size:16px;">🔄 重新养育</button>
+      </div>
+    ` : `
+    <button class="btn btn-feed" ${feedDisabled?'disabled':''} onclick="doFeed()">
+      🍖 喂饭 (${G.dailyState.feedCount}/${MAX_FEED_PER_DAY})
+    </button>
+    <button class="btn btn-bath" ${bathDisabled?'disabled':''} onclick="doBath()">
+      🛁 洗澡 ${G.dailyState.bathDone?'✓':''}
+    </button>
+    <button class="btn btn-play" ${playDisabled?'disabled':''} onclick="doPlay()">
+      🎾 陪玩 ${G.dailyState.playDone?'✓':''}
+    </button>
+    <button class="btn btn-clean" ${cleanDisabled?'disabled':''} onclick="doCleanPoop()">
+      🧹 铲屎 ${G.dailyState.poopCleaned?'✓':''}
+    </button>
+    <button class="btn btn-hospital" ${hospitalDisabled?'disabled':''} onclick="doHospital()">
+      🏥 医院 (💰20)
+    </button>
+    `}
+  `;
+}
+
+function renderShopPage() {
+  document.getElementById('shopGrid').innerHTML = SHOP_ITEMS.map(item => {
+    const canBuy = G.inventory.gold >= item.price;
+    return `
+      <div class="shop-item ${canBuy ? '' : 'locked'}" onclick="buyItem('${item.id}')">
+        <div class="item-icon">${item.icon}</div>
+        <div class="item-name">${item.name}</div>
+        <div class="item-desc">${item.desc}</div>
+        <div class="item-price">💰 ${item.price}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderInventoryPage() {
+  // Tabs
+  document.getElementById('invTabs').innerHTML = `
+    <button class="inv-tab ${invCat==='food'?'active':''}" onclick="invCat='food';renderInventoryPage()">🍖 食物</button>
+    <button class="inv-tab ${invCat==='toy'?'active':''}" onclick="invCat='toy';renderInventoryPage()">⚽ 玩具</button>
+    <button class="inv-tab ${invCat==='clothes'?'active':''}" onclick="invCat='clothes';renderInventoryPage()">👗 衣物</button>
+  `;
+
+  let items = [];
+  if (invCat === 'food') {
+    items = Object.entries(G.inventory.food).map(([id, qty]) => {
+      const item = SHOP_ITEMS.find(i => i.id === id);
+      return { ...item, qty };
+    });
+  } else if (invCat === 'toy') {
+    items = G.inventory.toys.map((t, i) => {
+      const item = SHOP_ITEMS.find(si => si.id === t.id);
+      return { ...item, index: i, qty: 1 };
+    });
+  } else {
+    const allClothes = G.inventory.clothes.map(id => SHOP_ITEMS.find(i => i.id === id)).filter(Boolean);
+    // Group by id
+    const grouped = {};
+    allClothes.forEach(c => { grouped[c.id] = (grouped[c.id] || 0) + 1; });
+    items = Object.entries(grouped).map(([id, qty]) => {
+      const item = SHOP_ITEMS.find(i => i.id === id);
+      return { ...item, qty, equipId: id };
+    });
+  }
+
+  if (items.length === 0) {
+    document.getElementById('invGrid').innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div>背包空空如也</div>';
+    return;
+  }
+
+  document.getElementById('invGrid').innerHTML = items.map(item => {
+    let actionHtml = '';
+    if (invCat === 'food') {
+      actionHtml = `<button class="btn-sm btn-use" onclick="useFood('${item.id}')">使用</button>`;
+    } else if (invCat === 'toy') {
+      actionHtml = `<button class="btn-sm btn-use" onclick="useToy(${item.index})">使用</button>`;
+    } else {
+      const isEquipped = G.pet.equipment && G.pet.equipment[item.slot] === item.equipId;
+      actionHtml = `<button class="btn-sm btn-wear" onclick="wearItem('${item.equipId}')" style="background:${isEquipped?'#78e08f':'#a29bfe'}">${isEquipped?'已穿戴':'穿戴'}</button>`;
+    }
+    return `
+      <div class="inv-item">
+        <div class="item-icon">${item.icon}</div>
+        <div class="item-info">
+          <div class="item-name">${item.name}</div>
+          <div class="item-qty">x${item.qty}</div>
+        </div>
+        <div class="item-actions">${actionHtml}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================
+// SELECTION
+// ============================================
+let selectedPetType = null;
+let selectedGender = 'male';
+
+function drawMiniPet(type, gender, stage, canvasId) {
+  const c = document.getElementById(canvasId);
+  if (!c) return;
+  const p = { type, gender, stage: stage || 0, status: 'normal', mood: 50, equipment: null };
+  drawPetToCanvas(canvasId, p, 55, 55);
+}
+
+function selectPetType(type) {
+  selectedPetType = type;
+  document.querySelectorAll('.pet-card').forEach(c => c.classList.remove('selected'));
+  document.querySelector(`[data-type="${type}"]`).classList.add('selected');
+  updateStartButton();
+}
+
+function selectGender(gender, btn) {
+  selectedGender = gender;
+  document.querySelectorAll('.gender-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  renderSelectionScreen(); // Re-render mini pets with gender
+  updateStartButton();
+}
+
+function updateStartButton() {
+  const name = document.getElementById('nameInput').value.trim();
+  document.getElementById('btnStart').disabled = !selectedPetType || !name;
+}
+
+function renderSelectionScreen() {
+  document.getElementById('petGrid').innerHTML = PET_TYPES.map(type => {
+    const canvasId = 'mini_' + type;
+    setTimeout(() => drawMiniPet(type, selectedGender, 0, canvasId), 50);
+    return `
+      <div class="pet-card ${selectedPetType === type ? 'selected' : ''}" data-type="${type}" onclick="selectPetType('${type}')">
+        <canvas id="${canvasId}" width="110" height="110"></canvas>
+        <div class="pet-type-name">${PET_NAMES[type]}</div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('nameInput').value = '';
+  document.getElementById('btnStart').disabled = true;
+}
+
+function startGame() {
+  if (!selectedPetType) return;
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) return;
+
+  G.pet = {
+    type: selectedPetType,
+    name: name,
+    gender: selectedGender,
+    stage: 0,
+    age: 1,
+    hunger: MAX_STAT,
+    clean: MAX_STAT,
+    mood: MAX_STAT,
+    health: MAX_STAT,
+    status: 'normal',
+    consecutiveBadDays: 0,
+    consecutivePerfectDays: 0,
+    equipment: { hat: null, outfit: null },
+  };
+  G.inventory.gold = STARTING_GOLD;
+  G.dailyState = {
+    date: todayStr(),
+    choresDone: false,
+    feedCount: 0,
+    bathDone: false,
+    playDone: false,
+    poopCleaned: false,
+    dailyStatDecayApplied: false,
+  };
+  G.gameStarted = true;
+  saveGame();
+
+  currentPage = 'main';
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('pageMain').classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const navBtn = document.querySelector('.nav-btn[data-page="main"]');
+  if (navBtn) navBtn.classList.add('active');
+
+  renderAll();
+  setTimeout(showChoreModal, 600);
+}
+
+// ============================================
+// TOAST NOTIFICATIONS
+// ============================================
+function showToast(msg, type) {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 2200);
+}
+
+// ============================================
+// INITIALIZATION
+// ============================================
+document.getElementById('nameInput').addEventListener('input', updateStartButton);
+
+function init() {
+  const hasSave = loadGame();
+  if (hasSave && G.gameStarted && G.pet && G.pet.status !== 'dead') {
+    dailySettlement();
+    currentPage = 'main';
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('pageMain').classList.add('active');
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    const navBtn = document.querySelector('.nav-btn[data-page="main"]');
+    if (navBtn) navBtn.classList.add('active');
+    renderAll();
+    if (!G.dailyState.choresDone) setTimeout(showChoreModal, 500);
+  } else if (hasSave && G.pet && G.pet.status === 'dead') {
+    // Show dead pet
+    dailySettlement();
+    currentPage = 'main';
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('pageMain').classList.add('active');
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    const navBtn = document.querySelector('.nav-btn[data-page="main"]');
+    if (navBtn) navBtn.classList.add('active');
+    renderAll();
+  } else {
+    // Fresh start
+    currentPage = 'select';
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('pageSelect').classList.add('active');
+    renderSelectionScreen();
+  }
+}
+
+// Allow resetting the game
+function restartGame() {
+  if (confirm('确定要重新开始吗？所有进度将会丢失！')) {
+    resetGame();
+    location.reload();
+  }
+}
+
+// Expose restart function globally
+window.restartGame = restartGame;
+
+init();
+</script>
+</body>
+</html>
